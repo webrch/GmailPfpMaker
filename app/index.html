@@ -79,14 +79,20 @@
             <div><h2>Цвета</h2><p>Пресет или любой свой цвет</p></div>
           </div>
 
-          <h3 class="subhead">Цвет фона</h3>
+          <h3 class="subhead">Тип фона</h3>
+          <div class="segmented segmented-small" id="bgModeSeg" role="group" aria-label="Тип фона">
+            <button class="seg is-active" type="button" data-bgmode="solid" aria-pressed="true">Однотонный</button>
+            <button class="seg" type="button" data-bgmode="gradient" aria-pressed="false">Градиент</button>
+          </div>
+
+          <h3 class="subhead subhead-spaced" id="bgColorSubhead">Цвет фона</h3>
           <div class="swatch-grid" id="bgPresets" role="group" aria-label="Пресеты цвета фона"></div>
 
           <div class="color-row">
             <label class="color-picker-button" title="Выбрать свой цвет">
               <input type="color" id="bgColorPicker" value="#000000" aria-label="Свой цвет фона">
               <span class="picker-dot" id="bgPickerDot" aria-hidden="true"></span>
-              <span>Свой цвет</span>
+              <span id="bgPickerLabel">Свой цвет</span>
             </label>
             <div class="hex-field">
               <span aria-hidden="true">#</span>
@@ -95,6 +101,28 @@
             <button class="icon-button icon-button-tonal" id="randomColorBtn" type="button" aria-label="Случайный цвет фона" title="Случайный цвет">
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18h1.5a2 2 0 0 0 1.6-3.2 1.5 1.5 0 0 1 1.2-2.4H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3Z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor" stroke="none"/><circle cx="10.5" cy="7.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8" r="1.2" fill="currentColor" stroke="none"/></svg>
             </button>
+          </div>
+
+          <div id="gradientPanel" hidden>
+            <h3 class="subhead subhead-spaced">Второй цвет</h3>
+            <div class="color-row">
+              <label class="color-picker-button" title="Выбрать второй цвет градиента">
+                <input type="color" id="bgToColorPicker" value="#AB46BC" aria-label="Второй цвет градиента">
+                <span class="picker-dot" id="bgToPickerDot" aria-hidden="true"></span>
+                <span>Свой цвет</span>
+              </label>
+              <div class="hex-field">
+                <span aria-hidden="true">#</span>
+                <input id="bgToHex" type="text" maxlength="6" value="AB46BC" aria-label="HEX код второго цвета" spellcheck="false">
+              </div>
+            </div>
+
+            <h3 class="subhead subhead-spaced">Направление <span class="value-badge" id="angleValue">135°</span></h3>
+            <input class="slider" id="angleSlider" type="range" min="0" max="360" step="5" value="135" aria-label="Угол градиента">
+            <p class="helper-text">0° — слева направо, 90° — сверху вниз.</p>
+
+            <h3 class="subhead subhead-spaced">Готовые градиенты</h3>
+            <div class="gradient-presets" id="gradientPresets" role="group" aria-label="Пресеты градиента"></div>
           </div>
 
           <h3 class="subhead subhead-spaced">Цвет текста</h3>

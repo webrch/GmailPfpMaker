@@ -8,6 +8,7 @@ A small browser app that makes Gmail-style letter avatars. Pick a glyph, set a b
 
 - Use a letter from A-Z or a-z, a digit, or your own text up to four characters. Cyrillic works.
 - Choose from 16 background presets, the color picker, a hex field, or the random color button. The first three presets match the sample avatars: `#000000`, `#512DA7`, `#AB46BC`.
+- Use a solid color or a two-color linear gradient. Set both colors and the angle, pick one of six gradient presets, or generate a random pair.
 - Set the text color to white, dark, automatic by background brightness, or your own hex value.
 - Pick a square (the file Gmail stores), a circle (what Gmail shows in the interface), or a rounded square.
 - Set font weight to 400, 500, or 700 and scale the glyph from 70% to 120%.

@@ -1,5 +1,5 @@
 /* ============================================================
-   Gmail-style letter avatars — Material You prototype
+   Gmail-style letter avatars — Frutiger Aero UI
    Vanilla JS, no dependencies. Canvas is the single source of
    truth: the preview and the exported file use the same renderer.
    ============================================================ */
@@ -21,6 +21,15 @@ const BG_PRESETS = [
   '#455A64', '#5D4037', '#37474F', '#C2185B'
 ];
 
+const GRADIENT_PRESETS = [
+  { name: 'Розовый', from: '#FF9BC8', to: '#E0267F', angle: 135 },
+  { name: 'Аква', from: '#8CE8F5', to: '#1599B8', angle: 120 },
+  { name: 'Закат', from: '#FFD36E', to: '#E91E63', angle: 135 },
+  { name: 'Мята', from: '#B8F5D8', to: '#2BAE8D', angle: 100 },
+  { name: 'Утро', from: '#FFE9F4', to: '#AB46BC', angle: 160 },
+  { name: 'Ночь', from: '#2B1E5C', to: '#1599B8', angle: 135 }
+];
+
 const BASE_PRESETS = [
   { name: 'F — чёрный', letter: 'F', bg: '#000000', shape: 'square', weight: 500 },
   { name: 'A — индиго', letter: 'A', bg: '#512DA7', shape: 'square', weight: 500 },
@@ -37,7 +46,10 @@ const DEFAULTS = {
   letter: 'F',
   letterCase: 'upper',
   text: 'FG',
+  bgMode: 'solid',
   bg: '#000000',
+  bgTo: '#AB46BC',
+  bgAngle: 135,
   textColorMode: 'white',
   customTextColor: '#FFFFFF',
   shape: 'square',
@@ -62,7 +74,10 @@ function loadState() {
     if (typeof raw.letter === 'string' && raw.letter) s.letter = raw.letter.slice(0, 1);
     if (['upper', 'lower'].includes(raw.letterCase)) s.letterCase = raw.letterCase;
     if (typeof raw.text === 'string') s.text = raw.text.slice(0, 4);
+    if (['solid', 'gradient'].includes(raw.bgMode)) s.bgMode = raw.bgMode;
     if (isHex(raw.bg)) s.bg = normalizeHex(raw.bg);
+    if (isHex(raw.bgTo)) s.bgTo = normalizeHex(raw.bgTo);
+    if (Number.isFinite(Number(raw.bgAngle))) s.bgAngle = ((Number(raw.bgAngle) % 360) + 360) % 360;
     if (['white', 'black', 'auto', 'custom'].includes(raw.textColorMode)) s.textColorMode = raw.textColorMode;
     if (isHex(raw.customTextColor)) s.customTextColor = normalizeHex(raw.customTextColor);
     if (['square', 'circle', 'rounded'].includes(raw.shape)) s.shape = raw.shape;
@@ -111,10 +126,15 @@ function luminance(hex) {
   return 0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255);
 }
 
+function bgLuminance(s) {
+  if (s.bgMode === 'gradient') return (luminance(s.bg) + luminance(s.bgTo)) / 2;
+  return luminance(s.bg);
+}
+
 function resolveTextColor(s) {
   if (s.textColorMode === 'black') return '#1A1418';
   if (s.textColorMode === 'custom') return normalizeHex(s.customTextColor);
-  if (s.textColorMode === 'auto') return luminance(s.bg) > 0.42 ? '#1A1418' : '#FFFFFF';
+  if (s.textColorMode === 'auto') return bgLuminance(s) > 0.42 ? '#1A1418' : '#FFFFFF';
   return '#FFFFFF';
 }
 
@@ -151,6 +171,16 @@ function roundRectPath(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+function gradientCoords(s, size) {
+  const angle = (s.bgAngle || 0) * Math.PI / 180;
+  const dx = Math.cos(angle) * size / 2;
+  const dy = Math.sin(angle) * size / 2;
+  return {
+    x1: size / 2 - dx, y1: size / 2 - dy,
+    x2: size / 2 + dx, y2: size / 2 + dy
+  };
+}
+
 function drawAvatar(canvas, s, size, opaqueWhite = false) {
   canvas.width = size;
   canvas.height = size;
@@ -170,7 +200,15 @@ function drawAvatar(canvas, s, size, opaqueWhite = false) {
   } else {
     ctx.rect(0, 0, size, size);
   }
-  ctx.fillStyle = s.bg;
+  if (s.bgMode === 'gradient') {
+    const c = gradientCoords(s, size);
+    const gradient = ctx.createLinearGradient(c.x1, c.y1, c.x2, c.y2);
+    gradient.addColorStop(0, s.bg);
+    gradient.addColorStop(1, s.bgTo);
+    ctx.fillStyle = gradient;
+  } else {
+    ctx.fillStyle = s.bg;
+  }
   ctx.fill();
 
   const label = getLabel(s);
@@ -220,16 +258,27 @@ function escapeXml(str) {
 }
 
 function buildSVG(s, size, metrics) {
+  let defs = '';
+  let fill = s.bg;
+  if (s.bgMode === 'gradient') {
+    const c = gradientCoords(s, size);
+    defs = `<defs><linearGradient id="avatarGradient" gradientUnits="userSpaceOnUse" ` +
+      `x1="${c.x1}" y1="${c.y1}" x2="${c.x2}" y2="${c.y2}">` +
+      `<stop offset="0" stop-color="${s.bg}"/><stop offset="1" stop-color="${s.bgTo}"/>` +
+      `</linearGradient></defs>`;
+    fill = 'url(#avatarGradient)';
+  }
+
   let shape;
   if (s.shape === 'circle') {
-    shape = `<circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}" fill="${s.bg}"/>`;
+    shape = `<circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}" fill="${fill}"/>`;
   } else if (s.shape === 'rounded') {
-    shape = `<rect width="${size}" height="${size}" rx="${size * 0.22}" fill="${s.bg}"/>`;
+    shape = `<rect width="${size}" height="${size}" rx="${size * 0.22}" fill="${fill}"/>`;
   } else {
-    shape = `<rect width="${size}" height="${size}" fill="${s.bg}"/>`;
+    shape = `<rect width="${size}" height="${size}" fill="${fill}"/>`;
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">` +
-    shape +
+    defs + shape +
     `<text x="${metrics.x}" y="${metrics.baseline}" text-anchor="middle" ` +
     `font-family="Roboto, Arial, sans-serif" font-size="${metrics.fontPx}" ` +
     `font-weight="${s.weight}" fill="${resolveTextColor(s)}">${escapeXml(metrics.label)}</text>` +
@@ -239,13 +288,14 @@ function buildSVG(s, size, metrics) {
 function renderPreview() {
   const m = drawAvatar($('#previewCanvas'), state, state.size);
   setText($('#metaSymbol'), m.label || '—');
-  setText($('#metaColor'), state.bg);
+  setText($('#metaColor'), state.bgMode === 'gradient' ? `${state.bg} → ${state.bgTo}` : state.bg);
   setText($('#metaSize'), `${state.size} × ${state.size}`);
   updateContrastHint();
 }
 
 function presetSignature(s) {
-  return [s.shape, s.bg, getLabel(s).toLowerCase(), s.weight].join('|');
+  const color = s.bgMode === 'gradient' ? `${s.bg}|${s.bgTo}|${s.bgAngle}` : s.bg;
+  return [s.shape, color, getLabel(s).toLowerCase(), s.weight].join('|');
 }
 
 /* ---------- UI syncing ---------- */
@@ -277,7 +327,7 @@ function markLetters() {
 
 function updateContrastHint() {
   const hint = $('#contrastHint');
-  const light = luminance(state.bg) > 0.42;
+  const light = bgLuminance(state) > 0.42;
   if (state.textColorMode === 'auto') {
     hint.textContent = light ? 'Фон светлый — выбран тёмный текст.' : 'Фон тёмный — выбран белый текст.';
   } else if (state.textColorMode === 'white' && light) {
@@ -291,6 +341,7 @@ function updateContrastHint() {
 
 function syncUI() {
   setSeg($('#modeSeg'), 'mode', state.mode);
+  setSeg($('#bgModeSeg'), 'bgmode', state.bgMode);
   setSeg($('#caseSeg'), 'case', state.letterCase);
   setSeg($('#textColorModes'), 'textcolor', state.textColorMode);
   setSeg($('#shapeSeg'), 'shape', state.shape);
@@ -301,6 +352,9 @@ function syncUI() {
   $('#letterPanel').hidden = state.mode !== 'letter';
   $('#textPanel').hidden = state.mode !== 'text';
   $('#customTextColorRow').hidden = state.textColorMode !== 'custom';
+  $('#gradientPanel').hidden = state.bgMode !== 'gradient';
+  setText($('#bgColorSubhead'), state.bgMode === 'gradient' ? 'Первый цвет' : 'Цвет фона');
+  setText($('#bgPickerLabel'), state.bgMode === 'gradient' ? 'Первый цвет' : 'Свой цвет');
 
   markLetters();
   markSwatches();
@@ -310,6 +364,9 @@ function syncUI() {
   setIfDifferent($('#bgColorPicker'), state.bg);
   setIfDifferent($('#bgHex'), state.bg.slice(1));
   $('#bgPickerDot').style.setProperty('--picker', state.bg);
+  setIfDifferent($('#bgToColorPicker'), state.bgTo);
+  setIfDifferent($('#bgToHex'), state.bgTo.slice(1));
+  $('#bgToPickerDot').style.setProperty('--picker', state.bgTo);
   setIfDifferent($('#textColorPicker'), state.customTextColor);
   setIfDifferent($('#textHex'), state.customTextColor.slice(1));
   $('#textPickerDot').style.setProperty('--picker', state.customTextColor);
@@ -319,6 +376,17 @@ function syncUI() {
   if (Number(slider.value) !== percent) slider.value = percent;
   slider.style.setProperty('--fill', `${((percent - 70) / 50) * 100}%`);
   setText($('#scaleValue'), `${percent}%`);
+
+  const angle = $('#angleSlider');
+  if (Number(angle.value) !== state.bgAngle) angle.value = state.bgAngle;
+  angle.style.setProperty('--fill', `${(state.bgAngle / 360) * 100}%`);
+  setText($('#angleValue'), `${state.bgAngle}°`);
+
+  $$('.gradient-chip').forEach(chip => {
+    const active = chip.dataset.from === state.bg && chip.dataset.to === state.bgTo && Number(chip.dataset.angle) === state.bgAngle;
+    chip.classList.toggle('is-active', active);
+    chip.setAttribute('aria-pressed', String(active));
+  });
 
   const sig = presetSignature(state);
   $$('.preset').forEach(el => el.classList.toggle('is-active', el.dataset.sig === sig));
@@ -378,7 +446,7 @@ function buildPresets() {
   grid.innerHTML = '';
 
   all.forEach((preset, index) => {
-    const st = { ...state, mode: 'letter', letter: preset.letter || 'A', letterCase: /[a-z]/.test(preset.letter) && preset.letter === preset.letter.toLowerCase() ? 'lower' : 'upper', bg: preset.bg, shape: preset.shape || 'square', weight: preset.weight || 500, scale: 1, textColorMode: 'white' };
+    const st = { ...state, mode: 'letter', letter: preset.letter || 'A', letterCase: /[a-z]/.test(preset.letter) && preset.letter === preset.letter.toLowerCase() ? 'lower' : 'upper', bgMode: preset.bgMode || 'solid', bg: preset.bg, bgTo: preset.bgTo || state.bgTo, bgAngle: preset.bgAngle ?? state.bgAngle, shape: preset.shape || 'square', weight: preset.weight || 500, scale: 1, textColorMode: 'white' };
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'preset';
@@ -395,7 +463,10 @@ function buildPresets() {
       state.mode = 'letter';
       state.letter = st.letter;
       state.letterCase = st.letterCase;
+      state.bgMode = st.bgMode;
       state.bg = st.bg;
+      state.bgTo = st.bgTo;
+      state.bgAngle = st.bgAngle;
       state.shape = st.shape;
       state.weight = st.weight;
       state.scale = 1;
@@ -413,7 +484,8 @@ function buildPresets() {
 function fileName(s, ext) {
   const raw = getLabel(s).trim().replace(/\s+/g, '-') || 'avatar';
   const slug = raw.toLowerCase().replace(/[^a-z0-9а-яё-]/gi, '').slice(0, 12) || 'avatar';
-  return `avatar-${slug}-${s.bg.slice(1)}${s.textColorMode === 'custom' && s.customTextColor !== '#FFFFFF' ? '-' + s.customTextColor.slice(1) : ''}.${ext}`;
+  const colors = s.bgMode === 'gradient' ? `${s.bg.slice(1)}-${s.bgTo.slice(1)}` : s.bg.slice(1);
+  return `avatar-${slug}-${colors}${s.textColorMode === 'custom' && s.customTextColor !== '#FFFFFF' ? '-' + s.customTextColor.slice(1) : ''}.${ext}`;
 }
 
 async function downloadAvatar() {
@@ -466,17 +538,30 @@ async function copyHex() {
   }
 }
 
-function randomHex() {
-  const hue = Math.floor(Math.random() * 360);
-  const sat = 45 + Math.floor(Math.random() * 45);
-  const light = 26 + Math.floor(Math.random() * 26);
-  const a = sat * Math.min(light, 100 - light) / 100;
+function hslToHex(h, s, l) {
+  const a = s * Math.min(l, 100 - l) / 100;
   const f = n => {
-    const k = (n + hue / 30) % 12;
-    const color = light - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    const k = (n + h / 30) % 12;
+    const color = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
     return Math.round(255 * color).toString(16).padStart(2, '0');
   };
   return ('#' + f(0) + f(8) + f(4)).toUpperCase();
+}
+
+function randomHex() {
+  return hslToHex(Math.floor(Math.random() * 360), 45 + Math.floor(Math.random() * 45), 26 + Math.floor(Math.random() * 26));
+}
+
+function randomGradient() {
+  const hue = Math.floor(Math.random() * 360);
+  const sat = 50 + Math.floor(Math.random() * 35);
+  const light = 32 + Math.floor(Math.random() * 18);
+  const angles = [0, 45, 90, 135, 180, 225, 270, 315];
+  return {
+    from: hslToHex(hue, sat, light),
+    to: hslToHex((hue + 45 + Math.floor(Math.random() * 60)) % 360, sat, clamp(light + 12, 25, 65)),
+    angle: angles[Math.floor(Math.random() * angles.length)]
+  };
 }
 
 /* ---------- Theme ---------- */
@@ -503,6 +588,7 @@ function bindSegmented() {
       if (!btn || !group.contains(btn)) return;
 
       if (btn.dataset.mode) { state.mode = btn.dataset.mode; }
+      else if (btn.dataset.bgmode) { state.bgMode = btn.dataset.bgmode; }
       else if (btn.dataset.case) {
         state.letterCase = btn.dataset.case;
         state.letter = state.letterCase === 'upper' ? state.letter.toUpperCase() : state.letter.toLowerCase();
@@ -558,6 +644,37 @@ function bindEvents() {
     }
   });
 
+  $('#bgToColorPicker').addEventListener('input', event => {
+    state.bgTo = normalizeHex(event.target.value);
+    commit();
+  });
+  $('#bgToHex').addEventListener('input', event => {
+    const value = event.target.value.trim();
+    if (isHex(value)) {
+      state.bgTo = normalizeHex(value);
+      commit();
+    }
+  });
+  $('#bgToHex').addEventListener('change', event => {
+    if (!isHex(event.target.value)) event.target.value = state.bgTo.slice(1);
+  });
+
+  $('#angleSlider').addEventListener('input', event => {
+    state.bgAngle = Number(event.target.value);
+    commit();
+  });
+
+  $('#gradientPresets').addEventListener('click', event => {
+    const chip = event.target.closest('.gradient-chip');
+    if (!chip) return;
+    state.bgMode = 'gradient';
+    state.bg = chip.dataset.from;
+    state.bgTo = chip.dataset.to;
+    state.bgAngle = Number(chip.dataset.angle);
+    commit();
+    showSnackbar(`Градиент «${chip.dataset.name}» применён`);
+  });
+
   $('#textColorPicker').addEventListener('input', event => {
     state.customTextColor = normalizeHex(event.target.value);
     state.textColorMode = 'custom';
@@ -576,9 +693,18 @@ function bindEvents() {
   });
 
   $('#randomColorBtn').addEventListener('click', () => {
-    state.bg = randomHex();
-    commit();
-    showSnackbar(`Новый цвет фона: ${state.bg}`);
+    if (state.bgMode === 'gradient') {
+      const g = randomGradient();
+      state.bg = g.from;
+      state.bgTo = g.to;
+      state.bgAngle = g.angle;
+      commit();
+      showSnackbar(`Новый градиент: ${state.bg} → ${state.bgTo}`);
+    } else {
+      state.bg = randomHex();
+      commit();
+      showSnackbar(`Новый цвет фона: ${state.bg}`);
+    }
   });
 
   $('#bgPresets').addEventListener('click', event => {
@@ -610,10 +736,14 @@ function bindEvents() {
   $('#copyBtn').addEventListener('click', copyHex);
 
   $('#savePresetBtn').addEventListener('click', () => {
+    const colorName = state.bgMode === 'gradient' ? `${state.bg.slice(1)}-${state.bgTo.slice(1)}` : state.bg.slice(1);
     const preset = {
-      name: `${getLabel(state) || 'A'} — ${state.bg.slice(1)}`,
+      name: `${getLabel(state) || 'A'} — ${colorName}`,
       letter: state.mode === 'letter' ? state.letter : (state.text.slice(0, 1) || 'A'),
+      bgMode: state.bgMode,
       bg: state.bg,
+      bgTo: state.bgTo,
+      bgAngle: state.bgAngle,
       shape: state.shape,
       weight: state.weight
     };
@@ -651,6 +781,20 @@ function init() {
     sw.title = hex;
     sw.setAttribute('aria-label', `Цвет фона ${hex}`);
     $('#bgPresets').appendChild(sw);
+  });
+
+  GRADIENT_PRESETS.forEach(p => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'gradient-chip';
+    chip.dataset.name = p.name;
+    chip.dataset.from = p.from;
+    chip.dataset.to = p.to;
+    chip.dataset.angle = p.angle;
+    chip.style.setProperty('--grad', `linear-gradient(${90 + p.angle}deg, ${p.from}, ${p.to})`);
+    chip.textContent = p.name;
+    chip.setAttribute('aria-label', `Градиент ${p.name}`);
+    $('#gradientPresets').appendChild(chip);
   });
 
   buildLetters();
