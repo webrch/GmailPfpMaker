@@ -220,6 +220,16 @@ body::after {
 .icon-button:active { transform: scale(.93); }
 .icon-button:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
 
+.lang-button {
+  width: auto;
+  min-width: 48px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+
 .icon-button-tonal {
   width: 44px; height: 44px;
   border: 1px solid var(--glass-border);

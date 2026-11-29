@@ -10,6 +10,7 @@ const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selec
 const STATE_KEY = 'gmail-pfp-maker-state-v1';
 const THEME_KEY = 'gmail-pfp-maker-theme';
 const PRESETS_KEY = 'gmail-pfp-maker-presets-v1';
+const LANG_KEY = 'gmail-pfp-maker-lang';
 
 const SIZES = [128, 256, 512, 1024];
 const WEIGHTS = [400, 500, 700];
@@ -31,14 +32,14 @@ const GRADIENT_PRESETS = [
 ];
 
 const BASE_PRESETS = [
-  { name: 'F — чёрный', letter: 'F', bg: '#000000', shape: 'square', weight: 500 },
-  { name: 'A — индиго', letter: 'A', bg: '#512DA7', shape: 'square', weight: 500 },
-  { name: 'E — пурпур', letter: 'E', bg: '#AB46BC', shape: 'square', weight: 500 },
-  { name: 'a — пурпур', letter: 'a', bg: '#AB46BC', shape: 'square', weight: 500 },
-  { name: 'G — розовый', letter: 'G', bg: '#E91E63', shape: 'circle', weight: 500 },
-  { name: 'M — синий', letter: 'M', bg: '#1E88E5', shape: 'circle', weight: 500 },
-  { name: 'N — бирюза', letter: 'N', bg: '#00897B', shape: 'circle', weight: 500 },
-  { name: 'S — графит', letter: 'S', bg: '#37474F', shape: 'circle', weight: 500 }
+  { name: 'F — чёрный', nameEn: 'F — black', letter: 'F', bg: '#000000', shape: 'square', weight: 500 },
+  { name: 'A — индиго', nameEn: 'A — indigo', letter: 'A', bg: '#512DA7', shape: 'square', weight: 500 },
+  { name: 'E — пурпур', nameEn: 'E — purple', letter: 'E', bg: '#AB46BC', shape: 'square', weight: 500 },
+  { name: 'a — пурпур', nameEn: 'a — purple', letter: 'a', bg: '#AB46BC', shape: 'square', weight: 500 },
+  { name: 'G — розовый', nameEn: 'G — pink', letter: 'G', bg: '#E91E63', shape: 'circle', weight: 500 },
+  { name: 'M — синий', nameEn: 'M — blue', letter: 'M', bg: '#1E88E5', shape: 'circle', weight: 500 },
+  { name: 'N — бирюза', nameEn: 'N — teal', letter: 'N', bg: '#00897B', shape: 'circle', weight: 500 },
+  { name: 'S — графит', nameEn: 'S — graphite', letter: 'S', bg: '#37474F', shape: 'circle', weight: 500 }
 ];
 
 const DEFAULTS = {
@@ -61,6 +62,7 @@ const DEFAULTS = {
 
 let state = loadState();
 let customPresets = loadCustomPresets();
+let lang = loadLang();
 let snackbarTimer = null;
 
 /* ---------- Helpers ---------- */
@@ -106,6 +108,26 @@ function saveState() {
 
 function saveCustomPresets() {
   try { localStorage.setItem(PRESETS_KEY, JSON.stringify(customPresets)); } catch (_) { /* ignore */ }
+}
+
+function loadLang() {
+  try {
+    const saved = localStorage.getItem(LANG_KEY);
+    if (saved === 'ru' || saved === 'en') return saved;
+  } catch (_) { /* ignore */ }
+  return (navigator.language || '').toLowerCase().startsWith('en') ? 'en' : 'ru';
+}
+
+function saveLang() {
+  try { localStorage.setItem(LANG_KEY, lang); } catch (_) { /* ignore */ }
+}
+
+function t(key, ...args) {
+  return I18N.t(lang, key, ...args);
+}
+
+function presetName(preset) {
+  return lang === 'en' && preset.nameEn ? preset.nameEn : preset.name;
 }
 
 function clamp(value, min, max) { return Math.min(max, Math.max(min, value)); }
@@ -329,13 +351,13 @@ function updateContrastHint() {
   const hint = $('#contrastHint');
   const light = bgLuminance(state) > 0.42;
   if (state.textColorMode === 'auto') {
-    hint.textContent = light ? 'Фон светлый — выбран тёмный текст.' : 'Фон тёмный — выбран белый текст.';
+    hint.textContent = light ? t('contrastAutoLight') : t('contrastAutoDark');
   } else if (state.textColorMode === 'white' && light) {
-    hint.textContent = 'Белый текст на светлом фоне читается плохо. Попробуйте «Авто» или «Тёмный».';
+    hint.textContent = t('contrastWhiteLight');
   } else if (state.textColorMode === 'black' && !light) {
-    hint.textContent = 'Тёмный текст на тёмном фоне читается плохо. Попробуйте «Авто» или «Белый».';
+    hint.textContent = t('contrastDarkDark');
   } else {
-    hint.textContent = 'Белый — как в Gmail. «Авто» подберёт контраст по яркости фона.';
+    hint.textContent = t('contrastDefault');
   }
 }
 
@@ -353,8 +375,8 @@ function syncUI() {
   $('#textPanel').hidden = state.mode !== 'text';
   $('#customTextColorRow').hidden = state.textColorMode !== 'custom';
   $('#gradientPanel').hidden = state.bgMode !== 'gradient';
-  setText($('#bgColorSubhead'), state.bgMode === 'gradient' ? 'Первый цвет' : 'Цвет фона');
-  setText($('#bgPickerLabel'), state.bgMode === 'gradient' ? 'Первый цвет' : 'Свой цвет');
+  setText($('#bgColorSubhead'), state.bgMode === 'gradient' ? t('bgColorFirst') : t('bgColorSolid'));
+  setText($('#bgPickerLabel'), state.bgMode === 'gradient' ? t('bgPickerFirst') : t('bgPickerSolid'));
 
   markLetters();
   markSwatches();
@@ -413,7 +435,7 @@ function buildLetters() {
     btn.className = 'letter-cell';
     btn.dataset.letter = ch;
     btn.textContent = ch;
-    btn.setAttribute('aria-label', `Буква ${ch}`);
+    btn.setAttribute('aria-label', t('letterAria', ch));
     btn.addEventListener('click', () => {
       state.mode = 'letter';
       state.letter = ch;
@@ -429,7 +451,7 @@ function buildLetters() {
     btn.className = 'letter-cell';
     btn.dataset.letter = ch;
     btn.textContent = ch;
-    btn.setAttribute('aria-label', `Цифра ${ch}`);
+    btn.setAttribute('aria-label', t('digitAria', ch));
     btn.addEventListener('click', () => {
       state.mode = 'letter';
       state.letter = ch;
@@ -450,13 +472,13 @@ function buildPresets() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'preset';
-    btn.title = preset.name;
+    btn.title = presetName(preset);
     btn.dataset.sig = presetSignature(st);
 
     const canvas = document.createElement('canvas');
     drawAvatar(canvas, st, 96);
     const label = document.createElement('span');
-    label.textContent = preset.name.replace(/^.*?— /, '');
+    label.textContent = presetName(preset).replace(/^.*?— /, '');
 
     btn.append(canvas, label);
     btn.addEventListener('click', () => {
@@ -472,7 +494,7 @@ function buildPresets() {
       state.scale = 1;
       state.textColorMode = 'white';
       commit();
-      showSnackbar(`Пресет «${preset.name}» применён`);
+      showSnackbar(t('snackPresetApplied', presetName(preset)));
     });
     grid.appendChild(btn);
   });
@@ -503,7 +525,7 @@ async function downloadAvatar() {
     const type = s.format === 'jpeg' ? 'image/jpeg' : 'image/png';
     blob = await new Promise(resolve => canvas.toBlob(resolve, type, 0.95));
   }
-  if (!blob) { showSnackbar('Не удалось создать файл'); return; }
+  if (!blob) { showSnackbar(t('snackFileFailed')); return; }
 
   const url = URL.createObjectURL(blob);
   const name = fileName(s, ext);
@@ -514,7 +536,7 @@ async function downloadAvatar() {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
-  showSnackbar(`Скачано: ${name}`);
+  showSnackbar(t('snackDownloaded', name));
 }
 
 async function copyHex() {
@@ -532,9 +554,9 @@ async function copyHex() {
       document.execCommand('copy');
       input.remove();
     }
-    showSnackbar(`Скопировано: ${text}`);
+    showSnackbar(t('snackCopy', text));
   } catch (_) {
-    showSnackbar('Не удалось скопировать — выделите HEX вручную');
+    showSnackbar(t('snackCopyFailed'));
   }
 }
 
@@ -577,6 +599,39 @@ function initTheme() {
   try { saved = localStorage.getItem(THEME_KEY); } catch (_) { /* ignore */ }
   const theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   applyTheme(theme);
+}
+
+/* ---------- Language ---------- */
+
+function applyLanguage() {
+  document.documentElement.lang = lang;
+  document.title = t('pageTitle');
+
+  $$('[data-i18n]').forEach(el => {
+    const value = t(el.dataset.i18n);
+    if (value) el.textContent = value;
+  });
+  $$('[data-i18n-aria]').forEach(el => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
+  $$('[data-i18n-title]').forEach(el => el.setAttribute('title', t(el.dataset.i18nTitle)));
+  $$('[data-i18n-placeholder]').forEach(el => el.setAttribute('placeholder', t(el.dataset.i18nPlaceholder)));
+
+  const langButton = $('#langToggle');
+  const langHint = lang === 'ru' ? t('langSwitchToEn') : t('langSwitchToRu');
+  langButton.textContent = lang === 'ru' ? 'EN' : 'RU';
+  langButton.setAttribute('aria-label', langHint);
+  langButton.title = langHint;
+
+  $$('.gradient-chip').forEach(chip => {
+    const name = I18N.strings[lang].gradientNames[chip.dataset.nameRu] || chip.dataset.nameRu;
+    chip.textContent = name;
+    chip.setAttribute('aria-label', t('gradientAria', name));
+  });
+  $$('.swatch').forEach(sw => sw.setAttribute('aria-label', t('swatchAria', sw.dataset.color)));
+
+  buildLetters();
+  buildPresets();
+  syncUI();
+  updateContrastHint();
 }
 
 /* ---------- Event wiring ---------- */
@@ -640,7 +695,7 @@ function bindEvents() {
   $('#bgHex').addEventListener('change', event => {
     if (!isHex(event.target.value)) {
       event.target.value = state.bg.slice(1);
-      showSnackbar('Введите 6 шестнадцатеричных цифр, например AB46BC');
+      showSnackbar(t('snackHexInvalid'));
     }
   });
 
@@ -672,7 +727,8 @@ function bindEvents() {
     state.bgTo = chip.dataset.to;
     state.bgAngle = Number(chip.dataset.angle);
     commit();
-    showSnackbar(`Градиент «${chip.dataset.name}» применён`);
+    const name = I18N.strings[lang].gradientNames[chip.dataset.nameRu] || chip.dataset.nameRu;
+    showSnackbar(t('snackGradientApplied', name));
   });
 
   $('#textColorPicker').addEventListener('input', event => {
@@ -699,11 +755,11 @@ function bindEvents() {
       state.bgTo = g.to;
       state.bgAngle = g.angle;
       commit();
-      showSnackbar(`Новый градиент: ${state.bg} → ${state.bgTo}`);
+      showSnackbar(t('snackGradient', state.bg, state.bgTo));
     } else {
       state.bg = randomHex();
       commit();
-      showSnackbar(`Новый цвет фона: ${state.bg}`);
+      showSnackbar(t('snackColor', state.bg));
     }
   });
 
@@ -725,11 +781,18 @@ function bindEvents() {
     renderPreview();
   });
 
+  $('#langToggle').addEventListener('click', () => {
+    lang = lang === 'ru' ? 'en' : 'ru';
+    saveLang();
+    applyLanguage();
+    showSnackbar(t('langSwitched'));
+  });
+
   $('#resetBtn').addEventListener('click', () => {
     state = { ...DEFAULTS };
     buildLetters();
     commit();
-    showSnackbar('Настройки сброшены');
+    showSnackbar(t('snackReset'));
   });
 
   $('#downloadBtn').addEventListener('click', downloadAvatar);
@@ -749,21 +812,21 @@ function bindEvents() {
     };
     const sig = presetSignature({ ...state, mode: 'letter', letter: preset.letter });
     if (customPresets.some(p => presetSignature({ ...state, ...p }) === sig)) {
-      showSnackbar('Такой пресет уже сохранён');
+      showSnackbar(t('snackPresetExists'));
       return;
     }
     customPresets.unshift(preset);
     customPresets = customPresets.slice(0, 8);
     saveCustomPresets();
     buildPresets();
-    showSnackbar('Пресет сохранён');
+    showSnackbar(t('snackPresetSaved'));
   });
 
   $('#clearCustomPresetsBtn').addEventListener('click', () => {
     customPresets = [];
     saveCustomPresets();
     buildPresets();
-    showSnackbar('Мои пресеты удалены');
+    showSnackbar(t('snackPresetsCleared'));
   });
 }
 
@@ -779,7 +842,7 @@ function init() {
     sw.dataset.color = hex;
     sw.style.setProperty('--swatch', hex);
     sw.title = hex;
-    sw.setAttribute('aria-label', `Цвет фона ${hex}`);
+    sw.setAttribute('aria-label', t('swatchAria', hex));
     $('#bgPresets').appendChild(sw);
   });
 
@@ -787,20 +850,18 @@ function init() {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'gradient-chip';
-    chip.dataset.name = p.name;
+    chip.dataset.nameRu = p.name;
     chip.dataset.from = p.from;
     chip.dataset.to = p.to;
     chip.dataset.angle = p.angle;
     chip.style.setProperty('--grad', `linear-gradient(${90 + p.angle}deg, ${p.from}, ${p.to})`);
-    chip.textContent = p.name;
-    chip.setAttribute('aria-label', `Градиент ${p.name}`);
+    chip.textContent = I18N.strings[lang].gradientNames[p.name] || p.name;
+    chip.setAttribute('aria-label', t('gradientAria', chip.textContent));
     $('#gradientPresets').appendChild(chip);
   });
 
-  buildLetters();
   bindEvents();
-  buildPresets();
-  syncUI();
+  applyLanguage();
   renderPreview();
 
   // Re-render once the local Roboto files are ready so the canvas uses
